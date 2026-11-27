@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAYANK 2.0</title>
+<style>
+body{font-family:Arial;background:#eee;padding:12px}
+.box{background:white;padding:15px;border-radius:10px}
+input,select,button{width:100%;padding:13px;margin:7px 0;
+box-sizing:border-box;font-size:17px}
+button{background:#087b35;color:white;border:0;border-radius:7px;
+font-weight:bold}
+h2{text-align:center}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>MAYANK 2.0</h2>
+
+<label>Vehicle Type</label>
+<select id="vehicle" onchange="rate()">
+<option value="CAR">CAR</option>
+<option value="MAV-4">MAV-4</option>
+<option value="LCV">LCV</option>
+<option value="TRK">TRK</option>
+<option value="BUS">BUS</option>
+</select>
+
+<label>Journey</label>
+<select id="journey" onchange="rate()">
+<option value="SINGLE">SINGLE</option>
+<option value="RETURN">RETURN</option>
+</select>
+
+<label>Fees (Rs.)</label>
+<input id="fees" readonly>
+
+<label>Vehicle Number</label>
+<input id="vno" placeholder="RJ 00 XX 0000">
+
+<label>Lane Number</label>
+<input id="lane" placeholder="Lane Number">
+
+<button onclick="printSlip()">PRINT SLIP</button>
+<p id="status"></p>
+</div>
+
+<script>
+const rates={
+"CAR":[55,80],
+"MAV-4":[460,685],
+"LCV":[135,205],
+"TRK":[275,415],
+"BUS":[135,205]
+};
+
+function rate(){
+ let v=document.getElementById('vehicle').value;
+ let j=document.getElementById('journey').selectedIndex;
+ document.getElementById('fees').value=rates[v][j];
+}
+rate();
+
+function newNumber(length){
+ let min=10**(length-1);
+ let max=10**length-1;
+ return String(Math.floor(min+Math.random()*(max-min+1)));
+}
+
+function printSlip(){
+ const v=document.getElementById('vehicle').value;
+ const j=document.getElementById('journey').value;
+ const fee=document.getElementById('fees').value;
+ const no=document.getElementById('vno').value.trim() || "NA";
+ const lane=document.getElementById('lane').value.trim() || "NA";
+
+ const ticket=newNumber(6);
+ const token=String(Date.now())+newNumber(3);
+
+ const now=new Date();
+ const pad=n=>String(n).padStart(2,'0');
+ const dt=pad(now.getDate())+"-"+pad(now.getMonth()+1)+"-"+
+ now.getFullYear()+" "+pad(now.getHours())+":"+
+ pad(now.getMinutes())+":"+pad(now.getSeconds());
+
+ let bytes=[];
+ function command(...a){bytes.push(...a);}
+ function printText(s){
+   
+   bytes.push(...new TextEncoder().encode(s));
+ }
+
+ command(0x1B,0x40);
+ command(0x1B,0x33,0x1C);
+ command(0x1B,0x45,0x01);
+
+ if(j==="SINGLE"){
+   command(0x1B,0x61,0x01);
+   printText("R.S.R.D.C\n");
+   printText("CINAR. OSS\n");
+   printText("MANGLWARD\n");
+   printText("LOOK AT LOCATION\n");
+   printText("EXTRA LINE IF REQUIRED\n");
+
+   command(0x1B,0x61,0x00);
+   printText("==========================================\n\n");
+
+   function field(label,value){
+     printText(label.padEnd(20," ")+": "+value+"\n");
+   }
+
+   field("Vehicle NO",no);
+   field("Type Of Vehicle",v);
+   field("Ticket No",ticket);
+   field("Lane No",lane);
+   field("Date & Time",dt);
+   field("Type Of Journey",j);
+   field("Fees",fee);
+
+   printText("==========================================\n\n");
+   printText("Token ID : "+token+"\n");
+   printText("==========================================\n\n");
+
+   command(0x1B,0x61,0x01);
+   printText("WISH YOU SAFE AND HAPPY JOURNEY\n");
+   printText("HELP-LINE NUMBER: 00\n");
+
+ }else{
+   command(0x1B,0x61,0x01);
+   printText("R.S.R.D.C\n");
+   printText("CINAR. OSS\n");
+   printText("MANGLWARD\n");
+   printText("LOOK AT LOCATION\n");
+   printText("EXTRA LINE IF REQUIRED\n");
+   printText("==========================================\n");
+
+   command(0x1B,0x61,0x00);
+   function fieldReturn(label,value){
+     printText(label.padEnd(20," ")+": "+value+"\n");
+   }
+   fieldReturn("Vehicle NO",no);
+   fieldReturn("Type Of Vehicle",v);
+   fieldReturn("Ticket No",ticket);
+   fieldReturn("Lane No",lane);
+   fieldReturn("Date & Time",dt);
+   fieldReturn("Type Of Journey",j);
+   fieldReturn("Fees",fee);
+
+   printText("==========================================\n");
+   printText("Token ID : "+token+"\n");
+   command(0x1B,0x61,0x00);
+   printText("Ticket Valid For 24 Hrs.\n");
+   printText("==========================================\n");
+   command(0x1B,0x61,0x01);
+   printText("WISH YOU SAFE AND HAPPY JOURNEY\n");
+   printText("HELP-LINE NUMBER: 00\n");
+ }
+
+ command(0x1B,0x45,0x00);
+
+ let count=bytes.filter(b=>b===10).length;
+ while(count<30){
+   printText("\n");
+   count++;
+ }
+
+ command(0x1D,0x56,0x00);
+
+ let all=new Uint8Array(bytes);
+ let binary="";
+ all.forEach(b=>binary+=String.fromCharCode(b));
+ let base64=btoa(binary);
+
+ document.getElementById('status').innerText="Printing...";
+ window.location.href="rawbt:base64,"+base64;
+}
+</script>
+</body>
+</html>
